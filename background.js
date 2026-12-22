@@ -28,7 +28,7 @@ async function updateState(next, previous) {
 function snapshot({ heartbeat }) {
   return queued(async () => {
     const [config, state, tabs] = await Promise.all([loadConfig(), readState(), browser.tabs.query({})]);
-    const plan = planSnapshot(tabs, state, config.captureEnabled);
+    const plan = planSnapshot(tabs, state, config);
     await updateState(plan.state, state);
 
     const pages = capture(plan.tabs, config);

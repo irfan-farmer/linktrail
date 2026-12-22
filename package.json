@@ -1,7 +1,7 @@
 {
   "name": "linktrail",
-  "version": "1.4.0",
-  "description": "Cross-browser extension that keeps a private, searchable history of every link you've had open. Everything stays on your device.",
+  "version": "1.4.1",
+  "description": "Cross-browser extension that keeps a private, searchable history of links you've had open. Everything stays on your device.",
   "type": "module",
   "main": "background.js",
   "directories": {
@@ -12,7 +12,8 @@
     "test": "eslint . && node --test tests/*.test.js",
     "test:e2e": "node scripts/build.cjs && node --test --test-concurrency=1 tests/e2e/*.e2e.js",
     "icons": "node scripts/make-icons.cjs",
-    "build": "node scripts/build.cjs"
+    "build": "node scripts/build.cjs",
+    "store-images": "node scripts/build.cjs && node scripts/make-store-images.js"
   },
   "keywords": [
     "chrome-extension",

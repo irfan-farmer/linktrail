@@ -18,6 +18,7 @@ While recording is on, LinkTrail keeps **one record per link** you've had open:
 - **when you first and last saw** that link
 
 It checks your open tabs every few minutes and shortly after a tab navigates.
+Pages you leave within about two seconds may not be recorded.
 
 ### What it never records
 
@@ -68,6 +69,12 @@ nowhere else. LinkTrail does **not**:
   in the same queue as every save, so a save that's already in progress cannot
   bring deleted data back, and tabs you still have open are not saved again
   unless you navigate to a new page in them.
+
+To skip those tabs after a delete or a pause, LinkTrail keeps short numbers
+(32-bit hashes) for each one, not its address. They can't be turned back into an
+address, but someone who can read your browser profile could check whether they
+match an address they already suspect. They are dropped at the next check after
+the tab closes or moves to another page.
 
 ## Retention
 

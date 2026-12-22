@@ -12,19 +12,19 @@ Upload `linktrail-chrome.zip` (built and zipped as in PUBLISHING.md, steps 0–1
 ## Store listing tab
 
 **Description** (the summary line comes from `manifest.json` automatically:
-*"Find any link you've had open. Private by design: everything stays on your device."*)
+*"Find links you've had open. Private by design: everything stays on your device."*)
 
 ```
-Closed a tab and can't find it again? LinkTrail keeps a private, searchable history of every page you've had open, so you can find it and reopen it in seconds.
+Closed a tab and can't find it again? LinkTrail keeps a private, searchable history of the pages you've had open, so you can find one and reopen it in seconds.
 
 HOW IT WORKS
-• LinkTrail checks your open tabs every few minutes and shortly after you open a page, and saves each page's address and title.
+• LinkTrail checks your open tabs every few minutes and shortly after you open a page, and saves each page's address and title. Pages you leave within a couple of seconds may be skipped.
 • Click the toolbar icon, type a few letters of the title or address, and click a result to reopen it.
 • Export everything as JSON whenever you like.
 
 PRIVATE BY DESIGN
 • Everything stays on your device. LinkTrail has no servers, no accounts, no analytics, and makes no network requests.
-• Query strings and fragments (the parts of an address that often hold login tokens or personal data) are removed before anything is saved.
+• Query strings and fragments (the parts of an address that often hold login tokens or personal data) are removed before anything is saved, unless you choose to keep full addresses.
 • Private and incognito windows are never recorded.
 • It can't read what's on your pages. It sees only each tab's address and title.
 

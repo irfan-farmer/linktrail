@@ -5,23 +5,24 @@ per-browser: `npm run build` produces `dist/chrome` and `dist/firefox`.
 
 ## 0. Before every release
 
-```bash
-npm test          # lint + unit tests
-npm run test:e2e  # builds, then runs the end-to-end suite in a real browser
-```
+1. Bump the version **first**, so the build carries it. Store uploads are
+   rejected unless it is strictly higher than the live one:
+   - `manifest.json` → `"version"`
+   - `npm version <version> --no-git-tag-version` (`package.json` and lockfile)
 
-CI runs both on every push; don't release from a red build. Add the release
-to [CHANGELOG.md](CHANGELOG.md). If the popup or options UI changed, refresh
-the store screenshots in `store/` so the listing matches the extension.
+   Versions are dot-separated integers, e.g. `1.1.0` → `1.2.0` (features) or
+   `1.1.1` (fixes).
+2. Add the release to [CHANGELOG.md](CHANGELOG.md).
+3. Test and build:
 
-Bump the version in **both** files (store uploads are rejected unless the
-version is strictly higher than the live one):
+   ```bash
+   npm test          # lint + unit tests
+   npm run test:e2e  # builds dist/, then tests it in a real browser
+   ```
 
-- `manifest.json` → `"version"`
-- `package.json` → `"version"`
-
-Versions are dot-separated integers, e.g. `1.1.0` → `1.2.0` (features) or
-`1.1.1` (fixes).
+   CI runs both on every push; don't release from a red build.
+4. Run `npm run store-images` and look over the images in `store/`; the popup
+   screenshots show the version.
 
 ## 1. Zip the build
 
@@ -45,11 +46,11 @@ Stores want a zip whose **`manifest.json` sits at the root** (zip the folder's
 |---|---|---|---|
 | **Chrome Web Store** | $5 one-time dev fee | `linktrail-chrome.zip` | Also installable by Edge/Brave/Opera/Vivaldi users. |
 | **Microsoft Edge Add-ons** | free | `linktrail-chrome.zip` | Same package as Chrome. |
-| **Firefox Add-ons (AMO)** | free | `linktrail-firefox.zip` | **Blocked until the gecko id is set — see TODO below.** |
+| **Firefox Add-ons (AMO)** | free | `linktrail-firefox.zip` | **Choose the permanent add-on id first — see TODO below.** |
 | **Safari** | $99/yr Apple Developer | convert first | `xcrun safari-web-extension-converter dist/chrome` (macOS + Xcode), then ship via App Store. Optional. |
 
 Recommended first launch: **Chrome Web Store + Edge Add-ons** (covers most
-users for ~$5). Add Firefox once you have a real add-on id, and Safari only on
+users for ~$5). Add Firefox once you have chosen an add-on id and tested it, and Safari only on
 demand.
 
 ### Listing essentials (all stores)
@@ -69,8 +70,8 @@ and the images are in [store/](store/).
 The store model is **bump version → upload → browsers auto-update everyone**.
 Users never reinstall.
 
-1. Make changes, `npm test`, `npm run build`.
-2. Bump the version (step 0).
+1. Make your changes.
+2. Bump the version, test, and build (step 0).
 3. Zip (step 1) and upload the new package to each store; submit for review.
 4. Installed copies auto-update within a few hours. No user action needed.
 
@@ -85,12 +86,14 @@ Users never reinstall.
 
 ## TODO before publishing to Firefox
 
-The Firefox build pins a placeholder add-on id in
-`scripts/build.cjs` → `browser_specific_settings.gecko.id` (currently
-`linktrail@local`). **This id is permanent once published to AMO**, so set a
-real one you own *before* the first Firefox submission, e.g.
-`linktrail@yourdomain.com` (a domain-style string; you don't need a live
-website, but use something you control). Update it in `scripts/build.cjs`,
-rebuild, and verify `dist/firefox/manifest.json`.
+1. **Choose the add-on id.** `scripts/build.cjs` pins a placeholder,
+   `linktrail@local`, in `browser_specific_settings.gecko.id`. It only has to look
+   like an email address (`name@something`); you don't need to own a domain or a
+   mailbox. It is **permanent once published to AMO**, so settle it before the
+   first submission.
+2. **Test the build in Firefox.** The end-to-end suite covers Chromium only. Load
+   `dist/firefox` through `about:debugging` and check recording, search, delete,
+   pause, export, and settings.
+3. Run `npx web-ext lint -s dist/firefox`.
 
-The Chrome/Edge path needs none of this and can ship today.
+The Chrome/Edge path needs none of this.

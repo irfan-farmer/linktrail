@@ -5,7 +5,7 @@
 // record per unique link, rather than repeated full snapshots of every tab.
 // Unchanged tabs cost nothing extra, so history spans months instead of days.
 
-import { cleanTitle, sanitizeUrl, shouldCapture } from './privacy.js';
+import { cleanTitle, fingerprint, sanitizeUrl, shouldCapture } from './privacy.js';
 
 function merge(a, b) {
   if (!a) return b;
@@ -18,44 +18,68 @@ function merge(a, b) {
 }
 
 /**
+ * Suppressions from stored state. Version 1.4.0 stored raw addresses here;
+ * those are reduced to fingerprints, so the next state write erases them.
+ */
+function readSuppressed(state) {
+  const suppressed = {};
+  for (const [id, value] of Object.entries(state?.suppressed ?? {})) {
+    const mark = typeof value === 'string' ? fingerprint(value) : value;
+    if (Number.isFinite(mark?.page) && Number.isFinite(mark?.full)) suppressed[id] = mark;
+  }
+  return suppressed;
+}
+
+/**
  * Decide which open tabs a snapshot may record, and the next snapshot state.
  *
  * - While paused, nothing is recorded.
  * - The first snapshot after resuming records nothing and marks every open tab
  *   as suppressed, so pages opened during the pause are never saved.
- * - A suppressed tab (also set by "Delete all") is skipped until its address
- *   changes, i.e. until the user navigates; suppressions for tabs that closed
- *   or navigated are forgotten.
+ * - A suppressed tab (also set by "Delete all") is skipped until it shows a
+ *   different page. A page that only rewrites its own query or fragment is
+ *   still the same page, unless full addresses are being stored.
+ * - Suppressions for tabs that closed or navigated are forgotten.
  *
- * `state` is { wasEnabled, suppressed: { [tabId]: url } }.
+ * `state` is { wasEnabled, suppressed: { [tabId]: fingerprint } }.
  */
-export function planSnapshot(tabs, state, captureEnabled) {
-  const suppressed = state?.suppressed && typeof state.suppressed === 'object' ? state.suppressed : {};
+export function planSnapshot(tabs, state, { captureEnabled, storeFullUrl = false }) {
+  const suppressed = readSuppressed(state);
   if (!captureEnabled) return { tabs: [], state: { wasEnabled: false, suppressed } };
   if (state?.wasEnabled === false) return { tabs: [], state: { wasEnabled: true, suppressed: suppressAll(tabs) } };
 
+  const part = storeFullUrl ? 'full' : 'page';
   const record = [];
   const kept = {};
   for (const tab of tabs) {
-    if (Object.hasOwn(suppressed, tab.id) && suppressed[tab.id] === tab.url) kept[tab.id] = tab.url;
+    const mark = suppressed[tab.id];
+    if (mark && fingerprint(tab.url)?.[part] === mark[part]) kept[tab.id] = mark;
     else record.push(tab);
   }
   return { tabs: record, state: { wasEnabled: true, suppressed: kept } };
 }
 
-/** Suppress every given tab at its current address. */
+/** Suppress every given web page tab at its current address. */
 export function suppressAll(tabs) {
-  return Object.fromEntries(tabs.map(tab => [tab.id, tab.url]));
+  const suppressed = {};
+  for (const tab of tabs) {
+    const mark = fingerprint(tab.url);
+    if (mark) suppressed[tab.id] = mark;
+  }
+  return suppressed;
 }
 
 /**
- * After a browser restart tabs get new ids: carry suppressions over to the
+ * Tab ids can change across a browser restart: carry suppressions over to the
  * restored tabs that are still at a suppressed address.
  */
 export function remapSuppressed(state, tabs) {
-  const urls = new Set(Object.values(state?.suppressed ?? {}));
+  const marks = new Map(Object.values(readSuppressed(state)).map(mark => [mark.page, mark]));
   const suppressed = {};
-  for (const tab of tabs) if (urls.has(tab.url)) suppressed[tab.id] = tab.url;
+  for (const tab of tabs) {
+    const mark = marks.get(fingerprint(tab.url)?.page);
+    if (mark) suppressed[tab.id] = mark;
+  }
   return { ...state, suppressed };
 }
 

@@ -3,6 +3,30 @@
 All notable changes to LinkTrail. Versions follow the extension's
 `manifest.json` version.
 
+## 1.4.1
+
+### Security and privacy
+- **"Delete all data" and resuming from a pause stored full addresses.** To skip
+  tabs that were still open, 1.4.0 kept their raw addresses, including query
+  strings (which can hold login tokens) and excluded sites. Only short hashes are
+  kept now, and addresses stored by 1.4.0 are erased on update.
+
+### Fixed
+- After a delete or a pause, a page that only changed its own `?query` or
+  `#fragment` was treated as a new visit and saved again.
+- The popup said addresses are saved without query strings even when full
+  addresses were turned on. It now describes your actual settings.
+- Firefox: the settings page is declared in a way that works before Firefox 126,
+  and the manifest includes Mozilla's data-collection declaration.
+
+### Changed
+- Descriptions no longer promise *every* link: pages left within about two
+  seconds may not be saved.
+- The end-to-end tests shut the browser down reliably with current Edge.
+- Release steps bump the version before building, and `npm run store-images`
+  generates the store images.
+- Updated development dependencies with known vulnerabilities.
+
 ## 1.4.0
 
 ### Fixed

@@ -1,7 +1,7 @@
 # LinkTrail
 
 **Never lose a tab again, privately.** LinkTrail keeps a searchable history of
-every link you've had open, so you can find and reopen it later. It runs
+links you've had open, so you can find and reopen it later. It runs
 entirely on your device.
 
 > 🔒 **Stays on your device.** No servers, no accounts, no analytics, no network
@@ -42,14 +42,17 @@ removed first. Only `http`/`https` pages are recorded. Full details are in
 
 - LinkTrail checks your open tabs every few minutes and shortly after a tab
   navigates, and saves each page it hasn't seen (or updates when it last saw it).
+  A page you leave within about two seconds may not be saved.
 - **Pause** (the popup's *Recording* toggle) stops all recording. When you
   resume, tabs that are open at that moment are skipped until you navigate in
   them, so nothing you opened during the pause is saved.
 - **Delete all data** removes every saved link. Tabs that are still open are
   skipped in the same way, so the deleted pages don't immediately reappear.
   Navigating to a new page in such a tab is recorded normally.
-- Both rules survive a browser restart (restored tabs at the same address stay
-  skipped).
+- A page that only changes its own `?query` or `#fragment` still counts as the
+  same page, unless you store full addresses.
+- Both rules survive a browser restart. To recognize skipped tabs, LinkTrail
+  keeps a short hash of each one's address, never the address itself.
 
 ## Browser support
 
@@ -118,6 +121,7 @@ and the old storage keys are deleted. See [CHANGELOG.md](CHANGELOG.md).
   (Chrome for Testing or Chromium).
 - `npm run build`: produce per-browser folders in `dist/` (updated in place)
 - `npm run icons`: regenerate the PNG icons
+- `npm run store-images`: regenerate the store images from the running extension
 
 ### Troubleshooting
 

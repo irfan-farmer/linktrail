@@ -33,13 +33,20 @@ const ICON_SIZES = [16, 32, 48, 128];
 const baseManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 
 // Firefox MV3 uses a non-persistent event-page background (module scripts), not
-// a service worker, and requires a gecko id.
+// a service worker, and requires a gecko id. options_ui is used because
+// options_page needs Firefox 126; "none" declares that no data leaves the browser.
 function firefoxManifest(m) {
   const fx = structuredClone(m);
-  delete fx.background.service_worker;
+  delete fx.minimum_chrome_version;
+  delete fx.options_page;
+  fx.options_ui = { page: m.options_page, open_in_tab: true };
   fx.background = { scripts: ['background.js'], type: 'module' };
   fx.browser_specific_settings = {
-    gecko: { id: 'linktrail@local', strict_min_version: '115.0' }
+    gecko: {
+      id: 'linktrail@local',
+      strict_min_version: '115.0',
+      data_collection_permissions: { required: ['none'] }
+    }
   };
   return fx;
 }

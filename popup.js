@@ -75,6 +75,13 @@ function render() {
   }
 }
 
+function describeStored({ storeFullUrl, storeTitles }) {
+  const addresses = storeFullUrl
+    ? 'Full addresses are saved, including query strings'
+    : 'Addresses are saved without query strings';
+  return `${addresses}, and page titles are ${storeTitles ? 'saved (you can turn that off)' : 'not saved'}.`;
+}
+
 function showInfo() {
   $('info').textContent = index.length
     ? `${index.length} saved link${index.length === 1 ? '' : 's'} · last updated ${new Date(index[0].lastSeen).toLocaleString()}`
@@ -103,6 +110,7 @@ async function init() {
   const [links, config] = await Promise.all([readAllLinks(), loadConfig()]);
   index = toSortedList(links);
 
+  $('stored').textContent = describeStored(config);
   $('recording').checked = config.captureEnabled;
   $('recording').addEventListener('change', () => saveConfig({ captureEnabled: $('recording').checked }));
 

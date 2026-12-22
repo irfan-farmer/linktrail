@@ -5,6 +5,7 @@ import {
   capture, mergeLinks, migrateSnapshots, oldestBeyond, planSnapshot, recordPages,
   remapSuppressed, scrubLinks, suppressAll, toSortedList
 } from '../links.js';
+import { fingerprint } from '../privacy.js';
 
 const config = (overrides = {}) => normalizeConfig(overrides);
 const tab = (url, title = 'Title', extra = {}) => ({ id: 1, url, title, incognito: false, ...extra });
@@ -88,50 +89,77 @@ test('one record per link keeps storage small (regression: 10 MB quota)', () => 
 
 // --- delete / pause semantics -----------------------------------------
 
+const ON = { captureEnabled: true };
+const OFF = { captureEnabled: false };
+const A = fingerprint('https://a.test/');
+const B = fingerprint('https://b.test/');
 const open = [
   { id: 1, url: 'https://a.test/' },
   { id: 2, url: 'https://b.test/' }
 ];
 
 test('planSnapshot: while paused nothing is recorded', () => {
-  const plan = planSnapshot(open, {}, false);
+  const plan = planSnapshot(open, {}, OFF);
   assert.deepEqual(plan.tabs, []);
   assert.equal(plan.state.wasEnabled, false);
 });
 
 test('planSnapshot: the first pass after resuming records nothing and suppresses open tabs (regression)', () => {
-  const plan = planSnapshot(open, { wasEnabled: false, suppressed: {} }, true);
+  const plan = planSnapshot(open, { wasEnabled: false, suppressed: {} }, ON);
   assert.deepEqual(plan.tabs, []);
-  assert.deepEqual(plan.state, { wasEnabled: true, suppressed: { 1: 'https://a.test/', 2: 'https://b.test/' } });
+  assert.deepEqual(plan.state, { wasEnabled: true, suppressed: { 1: A, 2: B } });
 });
 
 test('planSnapshot: suppressed tabs stay skipped until they navigate (regression: delete all)', () => {
   const state = { wasEnabled: true, suppressed: suppressAll(open) };
-  assert.deepEqual(planSnapshot(open, state, true).tabs, []);
+  assert.deepEqual(planSnapshot(open, state, ON).tabs, []);
 
   const navigated = [{ id: 1, url: 'https://a.test/next' }, open[1]];
-  const plan = planSnapshot(navigated, state, true);
+  const plan = planSnapshot(navigated, state, ON);
   assert.deepEqual(plan.tabs, [{ id: 1, url: 'https://a.test/next' }]);
-  assert.deepEqual(plan.state.suppressed, { 2: 'https://b.test/' }, 'the navigated tab is no longer suppressed');
+  assert.deepEqual(plan.state.suppressed, { 2: B }, 'the navigated tab is no longer suppressed');
+});
+
+test('planSnapshot: a page rewriting its own query or hash stays suppressed (regression)', () => {
+  const state = { wasEnabled: true, suppressed: suppressAll(open) };
+  const rewritten = [{ id: 1, url: 'https://a.test/?auto=1#x' }];
+  assert.deepEqual(planSnapshot(rewritten, state, ON).tabs, []);
+  assert.deepEqual(planSnapshot(rewritten, state, { ...ON, storeFullUrl: true }).tabs, rewritten,
+    'when full addresses are stored it is a different link');
+});
+
+test('suppressions never contain addresses, and raw ones from 1.4.0 are erased (regression)', () => {
+  const tabs = [{ id: 1, url: 'https://a.test/?token=s3cret' }, { id: 2, url: 'about:blank' }];
+  const old = { wasEnabled: true, suppressed: { 1: tabs[0].url, 2: tabs[1].url } };
+  const states = [
+    { suppressed: suppressAll(tabs) },
+    planSnapshot(tabs, old, ON).state,
+    planSnapshot(tabs, old, OFF).state,
+    remapSuppressed(old, tabs)
+  ];
+  for (const state of states) {
+    assert.ok(!/s3cret|a\.test|http|about/.test(JSON.stringify(state)), JSON.stringify(state));
+    assert.deepEqual(Object.keys(state.suppressed), ['1'], 'the web tab stays suppressed');
+  }
 });
 
 test('planSnapshot: suppressions for closed tabs are forgotten; new tabs are recorded', () => {
   const state = { wasEnabled: true, suppressed: suppressAll(open) };
-  const plan = planSnapshot([open[0], { id: 3, url: 'https://c.test/' }], state, true);
+  const plan = planSnapshot([open[0], { id: 3, url: 'https://c.test/' }], state, ON);
   assert.deepEqual(plan.tabs, [{ id: 3, url: 'https://c.test/' }]);
-  assert.deepEqual(plan.state.suppressed, { 1: 'https://a.test/' });
+  assert.deepEqual(plan.state.suppressed, { 1: A });
 });
 
 test('planSnapshot: no saved state (fresh install) records everything', () => {
-  assert.deepEqual(planSnapshot(open, {}, true).tabs, open);
-  assert.deepEqual(planSnapshot(open, { suppressed: 'junk' }, true).tabs, open);
-  assert.deepEqual(planSnapshot(open, undefined, true).tabs, open);
+  assert.deepEqual(planSnapshot(open, {}, ON).tabs, open);
+  assert.deepEqual(planSnapshot(open, { suppressed: 'junk' }, ON).tabs, open);
+  assert.deepEqual(planSnapshot(open, undefined, ON).tabs, open);
 });
 
 test('remapSuppressed carries suppressions to restored tabs with new ids', () => {
-  const state = { wasEnabled: true, suppressed: { 1: 'https://a.test/', 2: 'https://b.test/' } };
+  const state = { wasEnabled: true, suppressed: { 1: A, 2: B } };
   const restored = [{ id: 41, url: 'https://a.test/' }, { id: 42, url: 'https://other.test/' }];
-  assert.deepEqual(remapSuppressed(state, restored), { wasEnabled: true, suppressed: { 41: 'https://a.test/' } });
+  assert.deepEqual(remapSuppressed(state, restored), { wasEnabled: true, suppressed: { 41: A } });
 });
 
 // --- privacy scrubs and migration -------------------------------------

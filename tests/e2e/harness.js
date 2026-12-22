@@ -112,6 +112,14 @@ function startSiteServer() {
   });
 }
 
+// Edge's launcher process can exit and leave the browser running under another
+// pid, so the browser's own pid is tracked and stopped if the run ends early.
+const browserPids = new Set();
+function killPid(pid) {
+  try { process.kill(pid); } catch { /* already gone */ }
+}
+process.on('exit', () => browserPids.forEach(killPid));
+
 let nextPort = 9400 + (process.pid % 200);
 
 export class Session {
@@ -138,12 +146,20 @@ export class Session {
       'about:blank'
     ], { stdio: 'ignore' });
     s.base = `http://127.0.0.1:${s.port}`;
-    await waitFor(() => fetch(`${s.base}/json/version`).then(r => r.ok), { timeout: 15000, message: 'browser to start' });
-    const site = await startSiteServer();
-    s.site = site.server;
-    s.sitePort = site.port;
-    await s.worker(); // also resolves the extension id
-    return s;
+    try {
+      await waitFor(() => fetch(`${s.base}/json/version`).then(r => r.ok), { timeout: 15000, message: 'browser to start' });
+      const { processInfo } = await (await s.browserClient()).send('SystemInfo.getProcessInfo');
+      s.pid = processInfo.find(p => p.type === 'browser').id;
+      browserPids.add(s.pid);
+      const site = await startSiteServer();
+      s.site = site.server;
+      s.sitePort = site.port;
+      await s.worker(); // also resolves the extension id
+      return s;
+    } catch (err) {
+      await s.close();
+      throw err;
+    }
   }
 
   /** URL on the local test site. Use a *.localhost host to vary domains. */
@@ -251,13 +267,16 @@ export class Session {
   }
 
   async close() {
-    for (const c of [this._worker, this._browser]) c?.close();
+    this._worker?.close();
+    await this.browserClient().then(c => c.send('Browser.close')).catch(() => {});
+    this._browser?.close();
     this.site?.close();
-    if (this.proc.exitCode === null) {
-      const exited = new Promise(r => this.proc.once('exit', r));
-      this.proc.kill();
-      await Promise.race([exited, sleep(5000)]);
-    }
+    this.site?.closeAllConnections();
+
+    const pid = this.pid ?? this.proc.pid;
+    const running = () => { try { return process.kill(pid, 0); } catch { return false; } };
+    await waitFor(() => !running(), { timeout: 5000, message: 'browser to exit' }).catch(() => killPid(pid));
+    browserPids.delete(pid);
     if (this.ownsProfile) {
       for (let i = 0; i < 10; i++) {
         try { rmSync(this.profileDir, { recursive: true, force: true }); break; } catch { await sleep(300); }

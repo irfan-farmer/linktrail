@@ -1,5 +1,6 @@
 import { browser } from './browser.js';
 import { oldestBeyond } from './links.js';
+import { hash32 } from './privacy.js';
 
 // Saved links are spread over a fixed set of buckets ("links:0" … "links:255"),
 // each a map of url -> record, chosen by a hash of the url. Recording a page
@@ -19,14 +20,9 @@ export const LEGACY_KEYS = Object.freeze({
   linkMap: 'linktrail_links'      // LinkTrail 1.3: link map under one key
 });
 
-/** The storage key of the bucket holding `url` (32-bit FNV-1a hash). */
+/** The storage key of the bucket holding `url`. */
 export function bucketOf(url) {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < url.length; i++) {
-    hash ^= url.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return BUCKET_PREFIX + ((hash >>> 0) % BUCKET_COUNT);
+  return BUCKET_PREFIX + (hash32(url) % BUCKET_COUNT);
 }
 
 function isRecord(value) {

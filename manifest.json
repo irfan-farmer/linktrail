@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "LinkTrail",
-  "version": "1.4.0",
-  "description": "Find any link you've had open. Private by design: everything stays on your device.",
+  "version": "1.4.1",
+  "description": "Find links you've had open. Private by design: everything stays on your device.",
   "permissions": [
     "tabs",
     "storage",

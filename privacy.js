@@ -43,6 +43,27 @@ export function sanitizeUrl(rawUrl, storeFullUrl = false) {
   return url.length <= MAX_URL_LENGTH ? url : null;
 }
 
+/** 32-bit FNV-1a hash of a string. */
+export function hash32(text) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+/**
+ * A short marker for recognizing an address later without storing it:
+ * { page, full } hashes of the redacted and the full address. Null for non-web
+ * URLs. At 32 bits each, a marker can't be turned back into the address or any
+ * token in it.
+ */
+export function fingerprint(rawUrl) {
+  const page = sanitizeUrl(rawUrl);
+  return page && { page: hash32(page), full: hash32(sanitizeUrl(rawUrl, true)) };
+}
+
 /** Title as stored: trimmed and length-capped, or null when titles are off. */
 export function cleanTitle(title, storeTitles = true) {
   if (!storeTitles || typeof title !== 'string') return null;

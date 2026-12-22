@@ -58,7 +58,7 @@ describe('delete all', () => {
 
   test('deleted links stay deleted, including pages that are still open', async () => {
     const closed = await s.open(s.url('/closed-before-delete'));
-    const stillOpen = await s.open(s.url('/still-open'));
+    const stillOpen = await s.open(s.url('/still-open?token=s3cret'));
     await waitFor(async () => { const l = await s.links(); return has(l, '/closed-before-delete') && has(l, '/still-open'); }, { message: 'both pages recorded' });
     await closed.close();
 
@@ -67,6 +67,11 @@ describe('delete all', () => {
     assert.deepEqual(await s.links(), {}, 'storage is empty right after delete');
     assert.match(await popup.eval(`document.getElementById('notice').textContent`), /won.t be saved again/, 'the popup explains what happens to open tabs');
 
+    const stored = JSON.stringify(await s.storage());
+    assert.ok(!stored.includes('s3cret') && !stored.includes('/still-open'), 'no address of an open page is left in storage');
+
+    // A page updating its own query or hash is not a visit to a new page.
+    await stillOpen.client.eval(`history.replaceState(null, '', '?token=s3cret&auto=1#x')`);
     await s.heartbeat();
     await settle();
     const links = await s.links();
@@ -189,6 +194,19 @@ describe('popup', () => {
     const text = await popup.eval('document.body.innerText');
     assert.match(text, /v1\.\d+\.\d+/, 'version visible for support/troubleshooting');
     await popup.closeTab();
+  });
+
+  test('describes what is stored according to the settings', async () => {
+    const privacyText = async () => {
+      const popup = await s.page('popup.html');
+      const text = await popup.eval(`document.querySelector('.privacy').innerText`);
+      await popup.closeTab();
+      return text;
+    };
+    assert.match(await privacyText(), /without query strings/);
+    await s.setStorage({ linktrail_config: { storeFullUrl: true } });
+    assert.match(await privacyText(), /Full addresses are saved/);
+    await s.setStorage({ linktrail_config: {} });
   });
 
   test('says when only part of the history is listed', async () => {
